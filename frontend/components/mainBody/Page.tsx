@@ -9,6 +9,7 @@ import { TailImage } from "../Icons";
 import { newsLayout } from "@/systems/responsiveLayout";
 import Content from "./Content";
 import Title from "./Title";
+import { backgroundFrame } from '@/systems/imageLayout';
 
 
 type Props = {
@@ -61,6 +62,9 @@ export default function Page({session, idx, width, height}: Props) {
     const { split, figureSize } = newsLayout(width, height);
     const viewHeight = split ? Math.max(220, height - 80) : height;
     const unit = width / 1080;
+    const background = IMAGES[session.personaId]['BACKGROUND'];
+    const backgroundAsset = Image.resolveAssetSource(background);
+    const backgroundSize = backgroundFrame(width, viewHeight, backgroundAsset.width, backgroundAsset.height);
     return (
         <View key={`page-${idx}`} style={[styles.container, { width, height: viewHeight }] }>
             <View style={{ flex: 1, width: split ? '76%' : '100%',
@@ -76,9 +80,9 @@ export default function Page({session, idx, width, height}: Props) {
                 resizeMode="contain" 
             />
             <Image
-                source={IMAGES[session.personaId]["BACKGROUND"]} 
-                style={[styles.background, { width, height: split ? viewHeight : 2340 * unit }]}
-                resizeMode={split ? "cover" : "contain"}
+                source={background}
+                style={[styles.background, backgroundSize]}
+                resizeMode="contain"
             />
 
         </View>
@@ -90,6 +94,7 @@ const styles = StyleSheet.create({
         flexDirection: "column",
         justifyContent: "flex-start",
         alignItems: "flex-start",
+        overflow: 'hidden',
     },
     figure: {
         position: 'absolute',
@@ -99,7 +104,6 @@ const styles = StyleSheet.create({
     },
     background: {
         position: 'absolute',
-        bottom: 0,
         zIndex: 0,
     }
 })
