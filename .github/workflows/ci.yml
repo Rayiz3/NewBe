@@ -58,3 +58,40 @@ jobs:
         run: npx --no-install tsc --noEmit
       - name: Lint
         run: npx --no-install eslint .
+
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Test gate scripts
+        run: python3 -m unittest discover -s .github/scripts -v
+
+  # Agent PR이 자기 규칙이나 금지 경로를 바꾸지 못하게 막는다. 사람이 올린 PR은 통과한다
+  policy-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}   # 정책은 PR이 아니라 base의 것을 믿는다
+          persist-credentials: false
+      - name: Check protected paths
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR_TYPE: ${{ github.event.pull_request.user.type }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$AUTHOR_TYPE" != "Bot" ] && [[ "$HEAD_REF" != nb-* ]]; then
+            echo "사람이 올린 PR이라 검사하지 않는다"; exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" --paginate \
+            --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/changed.txt"
+          python3 .github/scripts/agent_gate.py guard --policy agents/policies/execution.yaml --files "$RUNNER_TEMP/changed.txt"

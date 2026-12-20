@@ -63,8 +63,8 @@
 
 | 라벨 | 뜻 |
 |---|---|
-| `agent` | 자동 구현 대상. Todo로 옮기면 시작된다 |
-| `ui-check` | 화면이 바뀌어 사람이 기기에서 확인해야 한다 |
+| `agent` | 자동 구현 대상. Todo에 있으면 시작된다 |
+| `human` | 사람이 직접 맡는다. `agent`와 함께 있어도 자동 구현을 시작하지 않는다 |
 | `agent-discovered` | 탐색 Agent가 만든 GitHub 이슈 |
 
 ## 탐색 Agent
