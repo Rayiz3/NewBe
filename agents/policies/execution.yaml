@@ -1,0 +1,48 @@
+# 자동 실행 정책. Agent는 이 파일을 고치지 않는다.
+# 워크플로는 항상 main의 이 파일을 읽는다. 사람이 읽는 설명은 rules/scope.md와 rules/pipeline.md에 있다.
+# budget과 max_review_rounds는 n8n의 projects/newbe.json에도 있다. 바꿀 때 함께 바꾼다.
+
+review_policy:
+  max_review_rounds: 3        # 검사 결과가 나온 커밋 하나가 1라운드. 3이면 수리는 최대 2번
+
+budget:
+  claude_max_usd_per_run: 1.00   # 저장소 변수 CLAUDE_MAX_USD_PER_RUN으로 바꿀 수 있다
+  loop_max_usd_total: 3.00
+  claude_max_turns_per_run: 60
+
+# 이슈의 In scope는 이 경로 아래여야 한다
+allowed_edit_roots:
+  - backend/app
+  - backend/tests
+  - backend/docs
+  - frontend/app
+  - frontend/components
+  - frontend/constants
+  - frontend/systems
+  - frontend/tests
+  - docs
+
+# 허용 경로 안에 있거나 이슈에 적혀 있어도 고칠 수 없다. 모두 저장소 루트 기준 경로다
+denied_edit_paths:
+  - .github
+  - agents
+  - rules
+  - AGENTS.md
+  - CLAUDE.md
+  - backend/pyproject.toml
+  - backend/uv.lock
+  - backend/requirements.txt
+  - backend/Dockerfile
+  - backend/fly.toml
+  - backend/app/core/auth.py
+  - backend/app/routes/account.py
+  - frontend/package.json
+  - frontend/package-lock.json
+  - frontend/app.json
+  - frontend/eas.json
+  - frontend/plugins
+  - frontend/systems/account.tsx
+  - frontend/constants/legal.ts
+  - frontend/resources/privacy-policy.json
+  - docs/legal
+  - supabase
