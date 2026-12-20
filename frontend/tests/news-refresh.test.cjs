@@ -22,7 +22,8 @@ test('empty and mixed-day responses remain stale',()=>{
 });
 function setup(fetch){
  class Clock extends Date { static now(){return Date.parse('2026-10-17T03:00:00Z');} }
- return load('request.tsx',{'zustand':{create:createStore},'react-native':{},'@/constants/data':{LINK_SERVER:'https://test'},'./newsRefreshPolicy':policy,'./date':{useDateStore:{getState:()=>({refreshDate(){}})}}},{fetch,Date:Clock,console:{error(){}}}).useRequestStore;
+ const clockPolicy=load('newsRefreshPolicy.tsx',{},{Date:Clock});
+ return load('request.tsx',{'zustand':{create:createStore},'react-native':{},'@/constants/data':{LINK_SERVER:'https://test'},'./newsRefreshPolicy':clockPolicy,'./date':{useDateStore:{getState:()=>({refreshDate(){}})}}},{fetch,Date:Clock,console:{error(){}}}).useRequestStore;
 }
 const news=published=>({a:{personaId:'a',published,content:'summary'}});
 test('stale response sets retry flag; current response clears it',async()=>{
