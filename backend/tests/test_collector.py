@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch, AsyncMock
 
 import pytest
 
-from app.piplines.agents.collector import RSSCollectorAgent, KOREA_PARAMS
+from app.pipelines.agents.collector import RSSCollectorAgent, KOREA_PARAMS
 
 # Sample values
 TITLE = "[속보] 여야 26.2조 추경안 합의…오후 본회의 처리 - 한겨레"
@@ -40,13 +40,20 @@ def make_entry(
 # ──────────────────────────────────────────────
 
 class TestGetNewsUrl:
-    def test_returns_decoded_url_on_success(self, agent):
-        assert agent.get_news_url(LINK) == LINK_ORIGIN
+    @patch("app.pipelines.agents.collector.gnewsdecoder")
+    def test_returns_decoded_url_on_success(self, mock_decoder, agent):
+        mock_decoder.return_value = {"status": True, "decoded_url": LINK_ORIGIN}
 
-    def test_returns_none_on_failure_status(self, agent):
+        assert agent.get_news_url(LINK) == LINK_ORIGIN
+        mock_decoder.assert_called_once_with(LINK, interval=1)
+
+    @patch("app.pipelines.agents.collector.gnewsdecoder")
+    def test_returns_none_on_failure_status(self, mock_decoder, agent):
+        mock_decoder.return_value = {"status": False, "message": "invalid url"}
+
         assert agent.get_news_url("https://fakeurl") is None
 
-    @patch("collector.gnewsdecoder")  # replace newsdecoder into fake object 'mock_decoder'
+    @patch("app.pipelines.agents.collector.gnewsdecoder")  # replace newsdecoder into fake object 'mock_decoder'
     def test_returns_none_on_exception(self, mock_decoder, agent):
         mock_decoder.side_effect = Exception("network error")
 
