@@ -81,7 +81,7 @@ jobs:
           cp agents/policies/execution.yaml "$WORK/policy.yaml"
           cp .github/scripts/agent_gate.py "$WORK/agent_gate.py"
           bash .github/scripts/fetch_issue.sh "$ISSUE_ID" "$WORK/issue.md"
-          python3 "$WORK/agent_gate.py" scope --dir "$WORK"
+          python3 "$WORK/agent_gate.py" scope --dir "$WORK" --root "$GITHUB_WORKSPACE"
 
       - name: Set up uv
         if: steps.scope.outputs.ok == 'true' && steps.scope.outputs.backend == 'true'
@@ -157,6 +157,8 @@ jobs:
             | claude -p "$(cat "$WORK/prompt.txt")" "${args[@]}" --model "$MODEL" --json-schema "$schema" \
                 --max-turns 60 --max-budget-usd "$MAX_USD" --output-format json > "$WORK/claude.json" || true
           jq '{subtype, num_turns, total_cost_usd, denials: (.permission_denials | length)}' "$WORK/claude.json"
+          # 막힌 호출의 도구와 대상만 남긴다. 다음에 멈춘 이유를 바로 알 수 있다
+          jq -r '.permission_denials[]? | "거부: \(.tool_name) \(.tool_input.file_path // (.tool_input.command // "" | .[0:160]))"' "$WORK/claude.json" || true
 
       - name: Gate
         if: steps.scope.outputs.ok == 'true'
