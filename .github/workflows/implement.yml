@@ -121,6 +121,15 @@ jobs:
           git config user.email "${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
 
+      - name: Install sandbox tools
+        if: steps.scope.outputs.ok == 'true'
+        # 하위 프로세스에서 API 키를 지우는 설정이 Linux에서 bubblewrap과 socat을 쓴다.
+        # Ubuntu 24.04는 비특권 사용자 네임스페이스를 막으므로 이 러너에서만 푼다
+        run: |
+          sudo apt-get install -y -qq bubblewrap socat > /dev/null
+          sudo sysctl -qw kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --ro-bind / / --unshare-pid true && echo "샌드박스 확인"
+
       - name: Run Claude
         if: steps.scope.outputs.ok == 'true'
         env:
