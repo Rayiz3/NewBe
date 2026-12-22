@@ -62,6 +62,11 @@ class ScopeTest(unittest.TestCase):
         self.assertFalse(rules["backend"])
         self.assertNotIn("pytest", rules["allowed"])
 
+    def test_tool_rules_anchor_edit_paths_to_repo_root(self):
+        rules = gate.tool_rules(["backend/tests/test_x.py"], [], "/home/runner/work/NewBe/NewBe")
+        self.assertEqual(rules["allowed"].split(",")[0], "Edit(//home/runner/work/NewBe/NewBe/backend/tests/test_x.py)")
+        self.assertTrue(gate.tool_rules(["backend/tests/test_x.py"], [])["allowed"].startswith("Edit(backend/tests/test_x.py)"))
+
 
 class GitTest(unittest.TestCase):
     """실제 git 저장소에서 구현과 수리의 관문을 확인한다."""

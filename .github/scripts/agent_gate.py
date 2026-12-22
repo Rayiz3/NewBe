@@ -112,14 +112,16 @@ def check_issue(body):
         raise Stop("답하지 않은 Open Questions가 있다: " + " / ".join(questions)[:300])
 
 
-def tool_rules(globs, deny):
+def tool_rules(globs, deny, root=""):
     backend = any(under(g, "backend/app") or under(g, "backend/tests") for g in globs)
     frontend = any(under(g, "frontend") for g in globs)
-    allowed = [f"Edit({g})" for g in globs] + (BACKEND_TOOLS if backend else []) + (FRONTEND_TOOLS if frontend else []) + GIT_TOOLS
-    # 상대 경로 거부 규칙은 하위 폴더에도 걸린다(agents → backend/app/pipelines/agents).
-    # 그래서 이번 범위 안에 있는 금지 경로만 넣는다. 나머지는 허용 목록에 없어 이미 고칠 수 없다
+    # 상대 경로 규칙은 Claude의 현재 폴더를 기준으로 맞춘다. cd backend 뒤에는 backend/backend/...로 풀려
+    # 허용한 파일도 쓸 수 없게 된다. 저장소 경로를 받으면 //로 시작하는 절대 경로로 고정한다
+    at = f"/{root.rstrip('/')}/" if root else ""
+    allowed = [f"Edit({at}{g})" for g in globs] + (BACKEND_TOOLS if backend else []) + (FRONTEND_TOOLS if frontend else []) + GIT_TOOLS
+    # 이번 범위 안에 있는 금지 경로만 넣는다. 나머지는 허용 목록에 없어 이미 고칠 수 없다
     inside = [d for d in deny if any(fnmatch.fnmatchcase(d, g) for g in globs)]
-    blocked = [rule for d in inside for rule in (f"Edit({d})", f"Edit({d}/**)")]
+    blocked = [rule for d in inside for rule in (f"Edit({at}{d})", f"Edit({at}{d}/**)")]
     return {"edit": globs, "allowed": ",".join(allowed), "disallowed": ",".join(blocked), "backend": backend, "frontend": frontend}
 
 
@@ -272,6 +274,7 @@ def main(argv=None):
     p.add_argument("--issue")
     p.add_argument("--sha", default="")
     p.add_argument("--files")
+    p.add_argument("--root", default="", help="저장소 절대 경로. 수정 규칙을 이 경로에 고정한다")
     a = p.parse_args(argv)
     d = a.dir
     policy = read(a.policy or d / "policy.yaml") if a.command != "review" else ""
@@ -285,7 +288,7 @@ def main(argv=None):
             save(d / "result.json", {"status": "stopped", "reason": str(stop), "cost_usd": 0})
             print(f"::warning::{stop}")
             return output(ok=False)
-        rules = tool_rules(globs, deny)
+        rules = tool_rules(globs, deny, a.root)
         save(d / "scope.json", rules)
         print("수정 허용 경로:", ", ".join(globs))
         return output(ok=True, backend=rules["backend"], frontend=rules["frontend"])
