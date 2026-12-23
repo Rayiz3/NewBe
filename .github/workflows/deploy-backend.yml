@@ -1,0 +1,98 @@
+name: Deploy backend
+
+# 사람이 main에 merge하면 백엔드를 Fly에 배포한다. 이미지에 영향이 없는 테스트와 문서만 바뀌면 돌지 않는다.
+# CI의 결과를 기다리지 않고 테스트를 다시 돌린다. main의 CI는 다음 merge가 오면 취소돼 배포가 빠질 수 있다
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "!backend/tests/**"
+      - "!backend/docs/**"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-backend
+  cancel-in-progress: false   # 진행 중인 배포를 끊지 않는다
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.11.5"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Test
+        run: |
+          uv sync --locked
+          uv run --locked pytest -q
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # 마이그레이션은 사람이 백엔드보다 먼저 적용해야 한다. 적용한 뒤 이 워크플로를 수동으로 실행한다
+      - name: Stop if a migration came with this merge
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          changed=$(git -C "$GITHUB_WORKSPACE" diff --name-only "$BEFORE" "$GITHUB_SHA" -- supabase/migrations)
+          if [ -n "$changed" ]; then
+            echo "::error::DB 마이그레이션이 함께 merge됐다. 적용한 뒤 Actions에서 Deploy backend를 수동 실행한다: ${changed//$'\n'/, }"
+            exit 1
+          fi
+
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
+        with:
+          version: 0.5.40
+
+      # .env는 이미지에 들어가지 않는다. Secrets가 빠진 채 배포하면 앱이 뜨지 않으므로 먼저 이름만 확인한다
+      - name: Check Fly secrets
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          names=$(flyctl secrets list --json | jq -r '.[] | .name // .Name')
+          missing=()
+          for name in DATABASE_URL ANTHROPIC_API_KEY SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SECRET_KEY; do
+            grep -qx "$name" <<< "$names" || missing+=("$name")
+          done
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Fly Secrets에 없다: ${missing[*]}"
+            exit 1
+          fi
+
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        # 서버가 둘이 되면 매일 새벽 뉴스 수집도 두 번 돌므로 예비 서버를 만들지 않는다
+        run: flyctl deploy --remote-only --ha=false
+
+      # 앱은 DB에 연결된 뒤에만 응답한다
+      - name: Check the app responds
+        run: |
+          curl -fsS -o /dev/null --retry 10 --retry-delay 5 --retry-all-errors --max-time 10 https://newbe.fly.dev/openapi.json \
+            || { echo "::error::배포 후 앱이 응답하지 않는다. fly releases --image로 이전 이미지를 찾아 fly deploy --image로 되돌린다"; exit 1; }

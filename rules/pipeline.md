@@ -21,7 +21,7 @@ Linear 이슈 하나가 PR로 merge될 때까지의 흐름이다.
 | Agent Working | 구현·리뷰·수리 중 | 파이프라인 |
 | Needs Human | 자동으로 더 진행할 수 없음 | 사람 |
 | In Review | 검사 통과, merge 대기 | 사람 |
-| Done | merge됨 | 배포가 필요하면 사람 |
+| Done | merge됨 | 남은 일이 있으면 사람 |
 
 `human` 라벨이 붙은 이슈는 사람이 맡으므로 Todo에 있어도 시작하지 않는다.
 
@@ -35,7 +35,8 @@ Linear 이슈 하나가 PR로 merge될 때까지의 흐름이다.
 | 브랜치 생성, push, Draft PR | 워크플로 (GitHub App 토큰) |
 | 리뷰 의견 | 리뷰 Agent (읽기 전용) |
 | 최종 판정, 다음 단계 결정 | 워크플로와 n8n |
-| 이슈 승인, merge, 배포 | 사람 |
+| 이슈 승인, merge, DB 마이그레이션, 앱 빌드 | 사람 |
+| 백엔드 Fly 배포 | 워크플로 (사람이 merge하면 시작) |
 
 Agent에게는 push 토큰을 주지 않는다.
 
@@ -72,10 +73,10 @@ n8n은 사용자의 PC에서 켤 때만 돈다. 꺼져 있어도 GitHub Actions�
 
 ## Done은 배포 완료가 아니다
 
-merge 후 바뀐 경로에 따라 사람이 할 일이 남는다.
+merge 후 바뀐 경로에 따라 할 일이 남는다.
 
 | 바뀐 경로 | 남은 일 |
 |---|---|
-| `backend/` | Fly 배포 |
-| `supabase/migrations/` | DB 마이그레이션. 백엔드 배포보다 먼저 적용 |
+| `backend/` | `deploy-backend.yml`이 Fly에 자동 배포한다. 사람은 Actions에서 성공했는지 확인한다. 테스트와 문서만 바뀌면 배포하지 않는다 |
+| `supabase/migrations/` | DB 마이그레이션. 백엔드 배포보다 먼저 적용한다. 백엔드와 함께 merge하면 자동 배포가 멈추므로, 적용한 뒤 `Deploy backend`를 수동 실행한다 |
 | `frontend/` | 앱 빌드. 네이티브 의존성이나 `app.json`이 바뀌면 개발용 앱도 다시 빌드 |
